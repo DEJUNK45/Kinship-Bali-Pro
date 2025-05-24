@@ -1,3 +1,4 @@
+
 "use client";
 
 import type { User as FirebaseUser } from 'firebase/auth';
@@ -58,12 +59,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     if (!firebaseAuth || !firebaseDb) {
       console.warn("Firebase Auth or DB not initialized, AuthProvider cannot function.");
       setLoadingAuth(false);
-      // Attempt to generate a UUID for userId if auth is unavailable
-      // This is a fallback for guest users if Firebase fails completely
       if (typeof window !== 'undefined' && window.crypto && window.crypto.randomUUID) {
         setUserId(crypto.randomUUID());
       } else {
-        // Basic fallback for environments without crypto.randomUUID
         setUserId(`guest-${Date.now()}-${Math.random().toString(36).substring(2,9)}`);
       }
       return;
@@ -78,51 +76,76 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         if (userDocSnap.exists()) {
           userProfileData = userDocSnap.data() as UserProfile;
         } else {
-          userProfileData = user.isAnonymous ?
-            { displayName: 'Pengguna Tamu', createdAt: Timestamp.now(), role: 'guest', email: null, photoURL: null } :
-            { email: user.email, displayName: user.displayName || (user.email ? user.email.split('@')[0] : 'Pengguna'), createdAt: Timestamp.now(), role: 'customer', photoURL: user.photoURL || null };
+          // Defensive check: user should not be null here due to the outer `if (user)`
+          if (!user) {
+            console.error("AuthContext: CRITICAL - 'user' became null unexpectedly when creating a new user profile. Aborting profile creation for this auth event.");
+            setCurrentUser(null);
+            setUserId(null);
+            setLoadingAuth(false); // Ensure UI updates
+            return; // Exit this specific onAuthStateChanged callback invocation
+          }
+
+          const userEmail = user.email;
+          const userDisplayName = user.displayName;
+          const userPhotoURL = user.photoURL;
+
+          if (user.isAnonymous) {
+            userProfileData = {
+              displayName: 'Pengguna Tamu',
+              createdAt: Timestamp.now(),
+              role: 'guest',
+              email: null,
+              photoURL: userPhotoURL || null,
+            };
+          } else {
+            userProfileData = {
+              email: userEmail,
+              displayName: userDisplayName || (userEmail ? userEmail.split('@')[0] : 'Pengguna'),
+              createdAt: Timestamp.now(),
+              role: 'customer',
+              photoURL: userPhotoURL || null,
+            };
+          }
           try {
             await setDoc(userDocRef, userProfileData);
-          } catch (setDocError) {
+          } catch (setDocError: any) {
             console.error("Error setting user document:", setDocError);
-            toast({ title: "Error Profil", description: "Gagal menyimpan data profil pengguna.", variant: "destructive" });
+            toast({ title: "Error Profil", description: `Gagal menyimpan data profil pengguna: ${setDocError.message}`, variant: "destructive" });
           }
         }
         setCurrentUser({ ...user, ...userProfileData });
         setUserId(user.uid);
       } else {
-        // No user logged in. Try anonymous or custom token if available.
-        // Note: __initial_auth_token is not a standard Next.js pattern.
-        // This part of the logic might need adjustment based on how tokens are handled in Next.js.
-        // For now, we'll prioritize anonymous sign-in as a fallback.
-        try {
-          // if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          //   await signInWithCustomToken(firebaseAuth, __initial_auth_token);
-          // } else {
+        // No user logged in. Attempt anonymous sign-in.
+        if (firebaseAuth) { // Ensure firebaseAuth is still valid
+          try {
             const anonUserCred = await signInAnonymously(firebaseAuth);
-            // Anonymous user will be handled by the 'if (user)' block above on next auth state change.
-            // Setting userId here might be redundant if onAuthStateChanged triggers again quickly.
-            // However, it provides an immediate guest userId.
             setUserId(anonUserCred.user.uid);
-            // We don't set currentUser here to 'guest' immediately to avoid flashing.
-            // The onAuthStateChanged listener will handle creating the guest profile.
-          // }
-        } catch (error) {
-          console.error("Auth error during initial sign-in (anonymous/custom token):", error);
-          toast({ title: "Kesalahan Autentikasi", description: "Gagal masuk sebagai tamu.", variant: "destructive" });
-          setCurrentUser(null);
-          // Fallback UUID if anonymous sign-in fails
-           if (typeof window !== 'undefined' && window.crypto && window.crypto.randomUUID) {
-            setUserId(crypto.randomUUID());
-          } else {
-            setUserId(`guest-err-${Date.now()}`);
+            // onAuthStateChanged will trigger again with the anonymous user
+          } catch (error: any) {
+            console.error("Auth error during anonymous sign-in:", error);
+            toast({ title: "Kesalahan Autentikasi", description: `Gagal masuk sebagai tamu: ${error.message}`, variant: "destructive" });
+            setCurrentUser(null);
+            if (typeof window !== 'undefined' && window.crypto && window.crypto.randomUUID) {
+              setUserId(crypto.randomUUID());
+            } else {
+              setUserId(`guest-err-${Date.now()}`);
+            }
           }
+        } else {
+            console.error("AuthContext: firebaseAuth became null before anonymous sign-in attempt.");
+            setCurrentUser(null);
+             if (typeof window !== 'undefined' && window.crypto && window.crypto.randomUUID) {
+              setUserId(crypto.randomUUID());
+            } else {
+              setUserId(`guest-err-critical-${Date.now()}`);
+            }
         }
       }
       setLoadingAuth(false);
     });
     return () => unsubscribe();
-  }, [toast]);
+  }, [toast]); // toast is stable, so this effect runs once on mount
 
   const signup = async (email: string, password: string, displayName: string) => {
     if (!firebaseAuth || !firebaseDb) throw new Error("Firebase not initialized.");
@@ -131,7 +154,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       email: cred.user.email,
       displayName: displayName || (email ? email.split('@')[0] : 'Pengguna Baru'),
       createdAt: Timestamp.now(),
-      role: 'customer', // Default role for new sign-ups
+      role: 'customer', 
       photoURL: null
     };
     await setDoc(doc(firebaseDb, `/artifacts/${APP_ID_FIRESTORE}/users/${cred.user.uid}`), userProfile);
@@ -146,7 +169,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const logout = () => {
     if (!firebaseAuth) throw new Error("Firebase Auth not initialized.");
     return signOut(firebaseAuth).then(() => {
-      setCurrentUser(null); // Explicitly clear currentUser on logout
+      setCurrentUser(null); 
       // Anonymous sign-in will be handled by onAuthStateChanged
     });
   };
