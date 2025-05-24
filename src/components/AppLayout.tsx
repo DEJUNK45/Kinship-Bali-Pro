@@ -7,45 +7,63 @@ import { useAuth } from '@/context/AuthContext';
 import { APP_ID_FIRESTORE } from '@/lib/constants';
 import { db as firebaseDb } from '@/lib/firebase';
 import { doc, getDoc } from 'firebase/firestore';
-import { Loader2 } from 'lucide-react';
+import { Loader2, AlertTriangle } from 'lucide-react';
 
 const AppLayout = ({ children }: { children: React.ReactNode }) => {
   const [isHelpdeskModalOpen, setIsHelpdeskModalOpen] = useState(false);
-  const { loadingAuth, currentUser } = useAuth(); // Use loadingAuth from context
+  const { loadingAuth, currentUser } = useAuth();
   const [isFirebaseReady, setIsFirebaseReady] = useState(false);
+  const [firebaseChecked, setFirebaseChecked] = useState(false);
 
   useEffect(() => {
-    // Check if Firebase is initialized by trying to read a non-critical doc or just by checking if db exists.
-    // This is a simple check; more robust checks might be needed for production.
     const checkFirebase = async () => {
       if (firebaseDb) {
         try {
-          // Attempt a simple read like a config doc if you have one, or just assume ready if db object exists.
-          // For this example, we'll try to read a hypothetical config document.
-          // Replace with an actual path or remove if not needed.
-          // const configDocRef = doc(firebaseDb, `/artifacts/${APP_ID_FIRESTORE}/config/appSettings`);
-          // await getDoc(configDocRef);
+          // A simple check to see if we can interact with Firestore.
+          // This could be a read to a non-critical, publicly readable document if available,
+          // or just assume ready if db object exists and is configured.
+          // For now, existence of firebaseDb (properly initialized) is the main check.
           setIsFirebaseReady(true);
         } catch (error) {
           console.warn("Firebase might not be fully ready or config doc not found:", error);
-          // If the read fails, but db exists, we can still consider it partially ready for client operations.
-          setIsFirebaseReady(true); 
+          setIsFirebaseReady(false); // Explicitly set to false on error
         }
       } else {
         setIsFirebaseReady(false);
       }
+      setFirebaseChecked(true);
     };
     checkFirebase();
   }, []);
 
 
-  if (loadingAuth || !isFirebaseReady) {
+  if (loadingAuth || !firebaseChecked) {
     return (
       <div className="flex items-center justify-center h-screen bg-background">
         <div className="p-6 bg-card rounded-lg shadow-md text-center">
           <h2 className="text-2xl font-bold mb-4 text-card-foreground">Memuat Aplikasi Kinship Bali...</h2>
           <Loader2 className="mx-auto h-12 w-12 animate-spin text-primary" />
           <p className="text-muted-foreground mt-2">Mohon tunggu sebentar.</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isFirebaseReady) {
+    return (
+      <div className="flex items-center justify-center h-screen bg-background">
+        <div className="p-6 bg-card rounded-lg shadow-xl text-center max-w-md">
+          <AlertTriangle className="mx-auto h-16 w-16 text-destructive mb-4" />
+          <h2 className="text-2xl font-bold mb-3 text-destructive-foreground">Kesalahan Konfigurasi Firebase</h2>
+          <p className="text-muted-foreground mb-2">
+            Aplikasi tidak dapat terhubung ke Firebase. Hal ini biasanya disebabkan oleh konfigurasi Firebase yang hilang atau tidak lengkap.
+          </p>
+          <p className="text-sm text-muted-foreground mb-4">
+            Silakan periksa file <code className="bg-muted px-1 py-0.5 rounded text-xs">.env</code> Anda dan pastikan semua variabel lingkungan <code className="bg-muted px-1 py-0.5 rounded text-xs">NEXT_PUBLIC_FIREBASE_...</code> telah diisi dengan benar sesuai kredensial proyek Firebase Anda.
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Jika Anda adalah pengguna, mohon hubungi administrator aplikasi. Jika Anda adalah developer, pastikan Firebase SDK telah dikonfigurasi dengan benar. Lihat konsol browser untuk detail lebih lanjut.
+          </p>
         </div>
       </div>
     );
