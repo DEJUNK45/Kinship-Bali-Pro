@@ -4,12 +4,12 @@ import { getFirestore, Firestore, setLogLevel } from 'firebase/firestore';
 // import { getStorage, FirebaseStorage } from "firebase/storage"; // Uncomment if permanent photo upload is implemented
 
 const firebaseConfig = {
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+  apiKey: "AIzaSyCMBXCqlAaJeDR3mihaT3NYQpliMiOvLuM",
+  authDomain: "studio-97279092-8076b.firebaseapp.com",
+  projectId: "studio-97279092-8076b",
   storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+  messagingSenderId: "434277761826",
+  appId: "1:434277761826:web:8739aeb638830799e31b7b",
 };
 
 let app: FirebaseApp | null = null;
