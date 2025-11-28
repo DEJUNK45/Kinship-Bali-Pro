@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -96,9 +97,9 @@ const Navbar: React.FC<NavbarProps> = ({ openHelpdeskModal }) => {
                   </DropdownMenu>
                 </>
               ) : (
-                <Link href="/auth" className="bg-accent hover:bg-accent/90 text-accent-foreground font-semibold py-2 px-4 rounded-lg shadow transition-transform transform hover:scale-105 text-sm">
-                  Masuk/Daftar
-                </Link>
+                <Button asChild className="bg-accent hover:bg-accent/90 text-accent-foreground font-semibold py-2 px-4 rounded-lg shadow transition-transform transform hover:scale-105 text-sm">
+                  <Link href="/auth">Masuk/Daftar</Link>
+                </Button>
               )}
               <Button onClick={openHelpdeskModal} variant="ghost" size="icon" title="Bantuan" className="ml-2 text-primary-foreground hover:text-accent-foreground">
                 <HelpCircle className="h-5 w-5" />

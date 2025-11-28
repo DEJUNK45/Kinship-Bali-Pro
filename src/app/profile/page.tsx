@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState, useEffect, ChangeEvent } from 'react';
@@ -54,8 +55,8 @@ const ProfilePage = () => {
       toast({ title: "Validasi Gagal", description: "Nama tampilan tidak boleh kosong.", variant: "destructive" });
       return;
     }
-    if (!userId || !firebaseDb) {
-      toast({ title: "Error", description: "User ID atau koneksi database tidak tersedia.", variant: "destructive" });
+    if (!userId || !firebaseDb || !currentUser || currentUser.isAnonymous) {
+      toast({ title: "Error", description: "User ID atau koneksi database tidak tersedia, atau Anda adalah pengguna tamu.", variant: "destructive" });
       return;
     }
 
@@ -180,7 +181,7 @@ const ProfilePage = () => {
          {isAnonymousUser && (
            <div className="mt-8 border-t border-border pt-6 text-center">
             <p className="text-muted-foreground mb-2">Anda masuk sebagai tamu.</p>
-            <Button onClick={() => router.push('/auth')} variant="default">
+            <Button onClick={() => { logout().then(() => router.push('/auth')); }} variant="default">
               Masuk atau Daftar untuk fitur lengkap
             </Button>
           </div>
